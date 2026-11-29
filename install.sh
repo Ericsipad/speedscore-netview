@@ -41,10 +41,10 @@ esac
 
 say "Installing Speedscore Netview on $PRETTY_NAME ($ARCH)."
 
-say "- system packages (WireGuard tools, nftables)"
+say "- system packages (WireGuard tools, nftables, the SSH client)"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q >/dev/null
-apt-get install -y -q curl sudo wireguard-tools nftables >/dev/null
+apt-get install -y -q curl sudo wireguard-tools nftables openssh-client iproute2 >/dev/null
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
@@ -134,7 +134,8 @@ Restart=always
 RestartSec=5
 # nftables: the speed test ports are opened for the visitor's IP only, while the test runs.
 # Without a test they give no answer to anyone.
-AmbientCapabilities=CAP_NET_ADMIN
+# Auto Map: the ARP sweep of the ranges you enter (raw sockets) and the VLAN sub-interfaces you tick.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
 Environment=SPEEDSCORE_NETVIEW_CONFIG=/etc/speedscore-netview/config.toml
 Environment=SPEEDSCORE_NETVIEW_STATE=/var/lib/speedscore-netview
 ProtectHome=true

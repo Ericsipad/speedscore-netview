@@ -57,6 +57,17 @@ starts it. If the ufw firewall is on, it opens port 8443 for the setup page. At 
 
 The page also shows the server's CPU, memory, disk and the ports it uses for speed tests.
 
+## Auto Map
+
+The **Auto Map** tab of the page (port 8443) maps your network: ping + ARP sweep → SNMP/LLDP/MAC tables → MikroTik +
+UNMS/UISP APIs → build tree. Enter the ranges to scan, the core router and the read-only logins of your devices, press
+**Link**, then **Scan now**. The map opens on speedscore.net.
+
+- Only the ranges you enter are scanned, under the probe rate you set, and every call to a device is a read.
+- Your device logins (SNMP, MikroTik, UISP) never leave your Linux server. They're stored encrypted on that machine
+  only and are never uploaded to us.
+- The Auto Map opens no port. The server connects out to Speedscore over TLS 1.3.
+
 ## Ports
 
 - 8443 (TCP): the setup page. You can close it again in your firewall once the server is linked.
