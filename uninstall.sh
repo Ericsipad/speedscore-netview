@@ -9,12 +9,17 @@ purge=no
 systemctl disable --now speedscore-netview.service >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/speedscore-netview.service
 systemctl daemon-reload
-# Tunnels the website made, and the firewall table of the speed tests.
-for f in /etc/wireguard/nv*.conf; do
-  [ -f "$f" ] || continue
-  wg-quick down "$(basename "$f" .conf)" >/dev/null 2>&1 || true
-  rm -f "$f"
+# The VPNs of off-net ranges, what they wrote for strongSwan, and the firewall table of the speed tests.
+for u in $(systemctl list-units --all --plain --no-legend 'speedscore-netview-vpn@*' 2>/dev/null | awk '{ print $1 }'); do
+  systemctl stop "$u" >/dev/null 2>&1 || true
 done
+rm -f /etc/systemd/system/speedscore-netview-vpn@.service /etc/swanctl/conf.d/nv*.conf /etc/swanctl/x509ca/nv*.pem
+if [ -e /etc/speedscore-netview/own-strongswan ]; then systemctl stop strongswan >/dev/null 2>&1 || true; fi
+rm -rf /etc/speedscore-netview/vpn /etc/speedscore-netview/own-strongswan /run/speedscore-netview
+for i in /sys/class/net/nv* /sys/class/net/nx* /sys/class/net/nl*; do
+  [ -e "$i" ] && ip link del "$(basename "$i")" >/dev/null 2>&1 || true
+done
+systemctl daemon-reload
 nft delete table inet speedscore_netview >/dev/null 2>&1 || true
 if ufw status 2>/dev/null | grep -q '^Status: active'; then
   ufw delete allow 8443/tcp >/dev/null 2>&1 || true

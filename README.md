@@ -2,7 +2,7 @@
 
 Speedscore Netview links an Ubuntu server of yours to your Speedscore account. Once it is linked, the server pings
 the addresses you monitor (also the ones inside your own network), keeps the results itself, reads your SNMP devices,
-manages your TR-069 routers, runs the WireGuard tunnels you add, can be a speed test point for your own tests and, if you choose, for visitors, and
+manages your TR-069 routers, reaches your networks through the VLANs and VPNs you set, can be a speed test point for your own tests and, if you choose, for visitors, and
 keeps itself up to date.
 
 **All services on this server are managed in your Speedscore web dashboard.** The server has only a small page for
@@ -68,6 +68,20 @@ UNMS/UISP APIs → build tree. Enter the ranges to scan, the core router and the
   only and are never uploaded to us.
 - The Auto Map opens no port. The server connects out to Speedscore over TLS 1.3.
 
+## VLANs and VPNs
+
+On the Auto Map tab of the server's own page each IP range is **On net** or **Off net**.
+
+- On net: the range is on the server's own network. Give it a VLAN ID and an address and the server makes the VLAN
+  on its network connection; many VLANs can share one connection.
+- Off net: the range is somewhere else. Add a VPN (WireGuard, L2TP/IPsec, IKEv2, OpenVPN, SSTP or PPTP, as on
+  MikroTik and other commercial routers), type its login and choose it on the range. The server connects, keeps the
+  connection up and connects again when it drops. A range can also use a VLAN inside the VPN: over a VXLAN link to
+  the router, or on an OpenVPN TAP tunnel.
+- Only your ranges are routed into a VPN; the server's own internet connection and DNS stay as they are.
+- VPN logins are stored encrypted on your server and are never sent to Speedscore.
+- A server installed before version 0.1.5 needs the install command run once more to add the VPN programs.
+
 ## Ports
 
 - 8443 (TCP): the setup page. You can close it again in your firewall once the server is linked.
@@ -87,6 +101,24 @@ curl -fsSL https://raw.githubusercontent.com/Ericsipad/speedscore-netview/main/u
 
 The results stay in `/var/lib/speedscore-netview`; add `-s -- --purge` after `bash` to delete them too. Also remove
 the server on your account.
+
+## TR-069: what the server installs by itself
+
+When you switch TR-069 on at speedscore.net, the server downloads and runs three more programs in its own folder
+(`/var/lib/speedscore-netview/acs`). You do nothing: it takes about a minute and the TR-069 page shows when it is
+ready.
+
+| Program | From | License |
+|---|---|---|
+| GenieACS 1.2.16 (talks to the routers) | registry.npmjs.org | AGPL-3.0, <https://github.com/genieacs/genieacs> |
+| Node.js 24 (runs GenieACS) | nodejs.org | MIT |
+| MongoDB Community 8.0 (GenieACS's database) | fastdl.mongodb.org | SSPL |
+
+They are used exactly as their makers release them, unchanged, and each download is checked against a known
+checksum. They listen inside the server only; routers still reach the server on its one TR-069 port over HTTPS.
+TR-069 needs about 1 GB of free memory and 2 GB of free disk, and a processor from 2011 or newer (x86_64 with AVX;
+on ARM a Raspberry Pi 5 or a cloud ARM server, not a Raspberry Pi 4). Servers that do not use TR-069 install none
+of this.
 
 ## What this repository holds
 

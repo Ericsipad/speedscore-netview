@@ -1,1 +1,1 @@
-{ "version": "0.1.4", "assets": { "x86_64": { "sha256": "941070a988680eef9aeb4a4344537f109428e0343a36469d9afdc0f064f42d19" }, "aarch64": { "sha256": "4f62b0598da617e0fbe442b00543a18d6e57658ba95e30aae1b480065689d090" } } }
+{ "version": "0.1.6", "assets": { "x86_64": { "sha256": "89d9ec3fbda6fcaed9d83afa70725f3840ea6f81b2dd462e16c8eb335bc7ac2e" }, "aarch64": { "sha256": "5fafc3a3dd9cd0f7bbdbcb38639f2948dce8aaf9ff988a65c60e80d63ec010e5" } } }
