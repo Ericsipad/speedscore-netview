@@ -24,6 +24,17 @@ nft delete table inet speedscore_netview >/dev/null 2>&1 || true
 if ufw status 2>/dev/null | grep -q '^Status: active'; then
   ufw delete allow 8443/tcp >/dev/null 2>&1 || true
   ufw delete allow 51820/udp >/dev/null 2>&1 || true
+  # The speed test ports and the Personal VPN's port the program kept allowed.
+  ufw show added 2>/dev/null | sed -n "s/^ufw allow \\([0-9:]*\\/[a-z]*\\) comment 'Speedscore Netview ports'\$/\\1/p" | while read -r rule; do
+    ufw delete allow "$rule" >/dev/null 2>&1 || true
+  done
+fi
+# The addresses of the IP ranges typed on speedscore.net that the program put on the network port.
+if [ -f /var/lib/speedscore-netview/added-addresses.json ]; then
+  tr '[]' '\n\n' < /var/lib/speedscore-netview/added-addresses.json | sed -n 's/^"\([0-9.]*\)","\([A-Za-z0-9_.@:-]*\)"$/\1 \2/p' | while read -r addr dev; do
+    ip addr del "$addr/32" dev "$dev" >/dev/null 2>&1 || true
+  done
+  rm -f /var/lib/speedscore-netview/added-addresses.json
 fi
 rm -f /etc/sudoers.d/speedscore-netview /usr/local/bin/speedscore-netview /etc/sysctl.d/60-speedscore-netview.conf
 rm -rf /usr/local/lib/speedscore-netview /opt/speedscore-netview

@@ -41,7 +41,9 @@ curl -fsSL https://raw.githubusercontent.com/Ericsipad/speedscore-netview/main/i
 ```
 
 It downloads the program for your machine from this repository's `bin` folder, checks it, installs the service and
-starts it. If the ufw firewall is on, it opens port 8443 for the setup page. At the end it prints the page's address.
+starts it. If the ufw firewall is on, it opens port 8443 for the setup page and UDP port 51820 for the Personal VPN;
+the program then keeps its own ports allowed in ufw by itself (see [IP addresses](#ip-addresses)). At the end it prints
+the page's address.
 
 ## Set up
 
@@ -56,6 +58,117 @@ starts it. If the ufw firewall is on, it opens port 8443 for the setup page. At 
    speedscore.net.
 
 The page also shows the server's CPU, memory, disk and the ports it uses for speed tests.
+
+## IP addresses
+
+How to set up the server's public IP addresses so that speed tests, the Personal VPN and the setup page work on them.
+
+### 1. One address (most servers)
+
+Nothing to do. The address your provider put on the server's network port is found by itself. Use it as the server's
+IP when you link the server on speedscore.net.
+
+Check which addresses the server has:
+
+```
+ip -4 addr
+```
+
+### 2. More addresses: type the range on speedscore.net
+
+If your provider gave the server more addresses, for example a /27 and a /29, you do not need to edit any file on the
+server:
+
+1. On speedscore.net open **My Account → Linux server → your server → IP addresses and ports**.
+2. Under **IP ranges of this server**, type each range the way your provider wrote it, for example `203.0.113.32/27`,
+   and press **Add range**. One single address works too (`203.0.113.40`).
+3. Within a minute the server puts every address of the range on its network port and each one shows in the list
+   under the ranges.
+
+A range can be a /24 (256 addresses) or smaller, public addresses only, 512 addresses in all. Add a bigger block as
+several /24 ranges. Type only ranges your provider gave to this server.
+
+What the server does with a range:
+
+- A range your provider **routes to the server** (the usual way for an extra /29 or /27): every address of it is
+  used.
+- The range **the server's own address is in**: the first and the last address of that network and the gateway are
+  left out, because they can never be the server's.
+- The addresses are added to the network port of the default route. They are added again when the server starts,
+  and taken off again when you remove the range on speedscore.net.
+
+If you already set the addresses yourself (netplan), that works the same: the server finds every public address on
+its ports by itself, every 5 seconds. Example for `/etc/netplan/60-more-ips.yaml`, then `sudo netplan apply`:
+
+```
+network:
+  version: 2
+  ethernets:
+    eth0:
+      addresses:
+        - 203.0.113.33/32
+        - 203.0.113.34/32
+```
+
+### 3. Choose what each address is for
+
+Every address in the list has a drop-down. A new address is set to **All**.
+
+| Choice | The address is used for |
+|---|---|
+| **All** | Speed tests, connections to the Personal VPN and the setup page. |
+| **Speed tests** | Speed tests only. Each test is spread over two addresses with 10 ports on each. |
+| **VPN use** | Only connections to the Personal VPN (UDP 51820). |
+| **Admin access** | Only the setup page (TCP 8443). |
+| **One VPN user (1:1)** | One Personal VPN user has the whole address for itself: everything that user sends leaves from it, and everything that arrives for it goes to that user. |
+| **Off** | Speedscore uses it for nothing. |
+
+On an address that is not for admin access the setup page gives no answer, and on an address that is not for VPN use
+the VPN port gives no answer. The address the server is linked with (the IP on your account) always stays **All**.
+SSH and your other programs on the server are never touched.
+
+Each extra address gets its own name for browsers, `ip-203-0-113-33.<your server's name>`, and the server's
+certificate covers those names. Nothing to set up for that.
+
+### 4. Firewalls
+
+The server keeps its own small firewall table (nftables, table `speedscore_netview`): a speed test port answers only
+the one visitor whose test is running, only for that test (60 seconds at most), and gives no answer to anyone else.
+It changes no other firewall rule.
+
+- **ufw on the server.** If ufw is on, the server keeps its ports allowed in it by itself: your speed test ports (TCP
+  and UDP) and the Personal VPN's port. The rules carry the comment `Speedscore Netview ports`, and only those are
+  ever changed. If your server was installed before version 0.1.16, run the install command once more to add this.
+- **Another firewall on the server** (your own iptables or nftables rules, firewalld): allow the ports below
+  yourself.
+- **Your provider's firewall** (a cloud firewall or security group, for example a DigitalOcean Cloud Firewall, or the
+  firewall of a router in front of the server). The server cannot change it. Allow these inbound, to every address of
+  the server:
+
+  | Port | For |
+  |---|---|
+  | Your **public speed test ports**, TCP and UDP (the list on your account, 50 or more) | Speed tests |
+  | UDP 51820 | The Personal VPN, when you use it |
+  | TCP 8443 | The setup page (you can close it again once the server is linked) |
+
+  Port 80 is not needed: the server's certificate is proven over DNS.
+
+  After that, press **Check ports** on the server's card on speedscore.net: it tells you whether your public ports can
+  be reached from the internet.
+
+### 5. Addresses that are not on the server itself
+
+Some providers keep a public address on their own router and pass its traffic on to a private address of the server
+(DigitalOcean **Reserved IPs**, AWS Elastic IPs, any 1:1 NAT or port forward on a router). Such an address is not on
+the server's network port:
+
+- Do not type it as a range.
+- Link the server with the public address its own connections leave from. On the server, `curl -4 https://ifconfig.co`
+  shows it. On a DigitalOcean droplet that is the droplet's own public IPv4 address, not the Reserved IP.
+- A server that has only a private address on its port (it sits behind a router) still works with its one public
+  address: forward your speed test ports (TCP and UDP) and UDP 51820 on the router to the server.
+
+Only IPv4 addresses are used for the list. The server's own page and its link to Speedscore work over IPv4.
 
 ## Auto Map
 
@@ -90,8 +203,9 @@ On the Auto Map tab of the server's own page each IP range is **On net** or **Of
   scan its QR code. The WireGuard server runs inside the program as the service user; it adds no network adapter and
   changes no routing or firewall rule. Open the port in your provider's firewall (cloud "security group") too. If
   another program already uses 51820 the next free port is used; the page shows which.
-- Speed test ports: the ones you choose on your account. Open them (TCP and UDP) in your router or firewall; the
-  server only listens on them while a test runs, only for the visitor who started it.
+- Speed test ports: the ones you choose on your account. The server only listens on them while a test runs, only for
+  the visitor who started it. With ufw on the server they are allowed by the program itself; in your provider's
+  firewall or your router you open them (TCP and UDP). See [IP addresses](#ip-addresses), part 4.
 
 ## Uninstall
 

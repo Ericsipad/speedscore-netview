@@ -102,7 +102,7 @@ cat > "$HELPER_DIR/net-helper" <<'HELPER'
 # values; every value is checked here again before it is written into a config, so nothing the service user (or
 # anyone who took it over) sends can run a command as root.
 set -eu
-VERSION=1
+VERSION=2
 SRC=/var/lib/speedscore-netview/reach
 ETC=/etc/speedscore-netview/vpn
 UNIT=speedscore-netview-vpn
@@ -113,8 +113,30 @@ die() { echo "$1" >&2; exit "${2:-2}"; }
 verb="${1:-}"
 name="${2:-}"
 [ "$verb" = version ] && { echo "$VERSION"; exit 0; }
-# Through sudo (the service user) only up, down and log; run and clean belong to the systemd unit.
-if [ -n "${SUDO_USER:-}" ]; then case "$verb" in up|down|log) ;; *) die "not allowed" ;; esac; fi
+# Through sudo (the service user) only up, down, log and ports; run and clean belong to the systemd unit.
+if [ -n "${SUDO_USER:-}" ]; then case "$verb" in up|down|log|ports) ;; *) die "not allowed" ;; esac; fi
+# ports: keeps the ports the service answers on allowed in the ufw firewall (the account's speed test ports and the
+# Personal VPN's port). The service writes the list; only lines of the form "tcp 40000" or "udp 40000:40049" are
+# used, and only rules with the comment below are ever removed. Answers active, inactive (ufw is off) or none.
+if [ "$verb" = ports ]; then
+  LIST=/var/lib/speedscore-netview/firewall-ports
+  MARK='Speedscore Netview ports'
+  command -v ufw >/dev/null 2>&1 || { echo none; exit 0; }
+  ufw status 2>/dev/null | grep -q '^Status: active' || { echo inactive; exit 0; }
+  [ -f "$LIST" ] && [ ! -L "$LIST" ] || die "no port list"
+  want=$(grep -E '^(tcp|udp) [0-9]{1,5}(:[0-9]{1,5})?$' "$LIST" | head -n 400 | sort -u || true)
+  have=$(ufw show added 2>/dev/null | sed -n "s/^ufw allow \\([0-9:]*\\)\\/\\(tcp\\|udp\\) comment '$MARK'\$/\\2 \\1/p" | sort -u)
+  printf '%s\n' "$have" | while read -r proto port; do
+    [ -n "$proto" ] || continue
+    printf '%s\n' "$want" | grep -qx "$proto $port" || ufw delete allow "$port/$proto" >/dev/null 2>&1 || true
+  done
+  printf '%s\n' "$want" | while read -r proto port; do
+    [ -n "$proto" ] || continue
+    printf '%s\n' "$have" | grep -qx "$proto $port" || ufw allow "$port/$proto" comment "$MARK" >/dev/null
+  done
+  echo active
+  exit 0
+fi
 # The whole word is checked (grep works line by line, and a name could carry a line break).
 case "$name" in nv?*) ;; *) die "bad name" ;; esac
 case "$name" in *[!a-z0-9]*) die "bad name" ;; esac
@@ -378,7 +400,7 @@ EOF
         ;;
     esac
     ;;
-  *) die "usage: net-helper version | up|down|log <name>" ;;
+  *) die "usage: net-helper version | ports | up|down|log <name>" ;;
 esac
 exit 0
 HELPER
