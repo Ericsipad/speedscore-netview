@@ -3,8 +3,8 @@
 #
 #   curl -fsSL https://raw.githubusercontent.com/Ericsipad/speedscore-netview/main/install.sh | sudo bash
 #
-# Then open the setup page it prints (https://<this server's IP>:8443), sign in with admin / speedscore, choose your own
-# password and type the link key it shows on speedscore.net. Every other setting is made on speedscore.net.
+# It ends by showing this server's public IP and the link key to type on speedscore.net (My Account -> Connected
+# devices -> Add a server). The server has no page of its own: every setting is made on speedscore.net.
 set -euo pipefail
 
 # The public GitHub repository the program is downloaded from (its bin/ folder).
@@ -19,7 +19,6 @@ CONF_DIR=/etc/speedscore-netview
 UNIT=/etc/systemd/system/speedscore-netview.service
 HELPER_DIR=/usr/local/lib/speedscore-netview
 SUDOERS=/etc/sudoers.d/speedscore-netview
-PAGE_PORT=8443
 
 say() { printf '%s\n' "$*"; }
 fail() { printf '\nSpeedscore Netview install: %s\n' "$*" >&2; exit 1; }
@@ -94,7 +93,9 @@ say "- the VPN helper (the VPNs of off-net ranges on the Auto Map tab)"
 install -d -m 755 "$HELPER_DIR"
 install -d -m 700 /etc/speedscore-netview/vpn
 rm -f "$HELPER_DIR/wg-helper"
-cat > "$HELPER_DIR/net-helper" <<'HELPER'
+# Written beside the old one and moved into place: an update runs this script from the old helper, which must keep
+# its own file until it ends.
+cat > "$HELPER_DIR/net-helper.new" <<'HELPER'
 #!/bin/sh
 # Speedscore Netview: starts and stops the VPNs that need root programs (L2TP/IPsec, IKEv2, SSTP, PPTP) for the
 # ranges typed on the Auto Map tab. Root-owned; the service user may run only this (see
@@ -102,7 +103,7 @@ cat > "$HELPER_DIR/net-helper" <<'HELPER'
 # values; every value is checked here again before it is written into a config, so nothing the service user (or
 # anyone who took it over) sends can run a command as root.
 set -eu
-VERSION=2
+VERSION=3
 SRC=/var/lib/speedscore-netview/reach
 ETC=/etc/speedscore-netview/vpn
 UNIT=speedscore-netview-vpn
@@ -113,8 +114,33 @@ die() { echo "$1" >&2; exit "${2:-2}"; }
 verb="${1:-}"
 name="${2:-}"
 [ "$verb" = version ] && { echo "$VERSION"; exit 0; }
-# Through sudo (the service user) only up, down, log and ports; run and clean belong to the systemd unit.
-if [ -n "${SUDO_USER:-}" ]; then case "$verb" in up|down|log|ports) ;; *) die "not allowed" ;; esac; fi
+# Through sudo (the service user) only up, down, log, ports and upgrade; run, clean and upgrade-run belong to systemd.
+if [ -n "${SUDO_USER:-}" ]; then case "$verb" in up|down|log|ports|upgrade) ;; *) die "not allowed" ;; esac; fi
+# upgrade: brings this server's system parts (this helper, the systemd units, the packages, the firewall rules) to
+# the newest release, so nobody has to run the install command again. It takes no value from the service: it runs
+# the install script of the public repository, from the fixed HTTPS address below, in a unit of its own (the script
+# restarts the service). Answers started or running.
+if [ "$verb" = upgrade ]; then
+  systemctl is-active --quiet speedscore-netview-upgrade.service && { echo running; exit 0; }
+  systemctl reset-failed speedscore-netview-upgrade.service >/dev/null 2>&1 || true
+  systemd-run --quiet --collect --no-block --unit=speedscore-netview-upgrade "$0" upgrade-run >/dev/null 2>&1 || die "the upgrade could not start"
+  echo started
+  exit 0
+fi
+if [ "$verb" = upgrade-run ]; then
+  FAILED=/var/lib/speedscore-netview/upgrade-failed
+  dir=$(mktemp -d /run/speedscore-netview-upgrade.XXXXXX)
+  trap 'rm -rf "$dir"' EXIT
+  if curl -fsSL --proto '=https' --max-time 120 https://raw.githubusercontent.com/Ericsipad/speedscore-netview/main/install.sh -o "$dir/install.sh" 2>"$dir/log" \
+    && SPEEDSCORE_NETVIEW_UPGRADE=1 bash "$dir/install.sh" >"$dir/log" 2>&1; then
+    rm -f "$FAILED"
+    exit 0
+  fi
+  tail -n 3 "$dir/log" | tr '\n' ' ' | cut -c1-300 > "$FAILED"
+  chown speedscore-netview:speedscore-netview "$FAILED"
+  chmod 600 "$FAILED"
+  exit 1
+fi
 # ports: keeps the ports the service answers on allowed in the ufw firewall (the account's speed test ports and the
 # Personal VPN's port). The service writes the list; only lines of the form "tcp 40000" or "udp 40000:40049" are
 # used, and only rules with the comment below are ever removed. Answers active, inactive (ufw is off) or none.
@@ -400,12 +426,13 @@ EOF
         ;;
     esac
     ;;
-  *) die "usage: net-helper version | ports | up|down|log <name>" ;;
+  *) die "usage: net-helper version | ports | upgrade | up|down|log <name>" ;;
 esac
 exit 0
 HELPER
-chown root:root "$HELPER_DIR/net-helper"
-chmod 755 "$HELPER_DIR/net-helper"
+chown root:root "$HELPER_DIR/net-helper.new"
+chmod 755 "$HELPER_DIR/net-helper.new"
+mv -f "$HELPER_DIR/net-helper.new" "$HELPER_DIR/net-helper"
 cat > /etc/systemd/system/speedscore-netview-vpn@.service <<'VPNUNIT'
 [Unit]
 Description=Speedscore Netview VPN %i (a VPN this server dials to reach an off-net range)
@@ -459,24 +486,23 @@ systemctl enable speedscore-netview.service >/dev/null 2>&1
 systemctl restart speedscore-netview.service
 
 if ufw status 2>/dev/null | grep -q '^Status: active'; then
-  say "- opening port $PAGE_PORT (the setup page) in ufw"
-  ufw allow "$PAGE_PORT/tcp" comment 'Speedscore Netview setup page' >/dev/null
+  # Versions before 0.1.17 had a setup page on port 8443: the server has none now, so its port is closed again.
+  ufw delete allow 8443/tcp >/dev/null 2>&1 || true
   say "- opening port 51820 (UDP, the Personal VPN your phones connect to) in ufw"
   ufw allow 51820/udp comment 'Speedscore Netview Personal VPN' >/dev/null
 fi
 
-local_ips="$(hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^[0-9]+\.' | head -n 3 | tr '\n' ' ' || true)"
+# An update from the website (net-helper upgrade) ends here: the server is linked already.
+[ -z "${SPEEDSCORE_NETVIEW_UPGRADE:-}" ] || { say "Speedscore Netview is updated."; exit 0; }
 
 say ""
 say "Speedscore Netview is installed and running."
+say "All services on this server are managed in your Speedscore web dashboard (speedscore.net)."
 say ""
-say "Open the setup page in your browser:"
-for ip in $local_ips; do say "    https://$ip:$PAGE_PORT"; done
-say "    https://<this server's public IP>:$PAGE_PORT   (from outside, when port $PAGE_PORT reaches this server)"
-say ""
-say "Your browser warns about the certificate the first time (it is this server's own); continue to the page."
-say "Sign in with:   user  admin   password  speedscore"
-say "You then choose your own password, and the page shows the link key to type on speedscore.net"
-say "(My Account -> Connected devices -> Add a server)."
-say ""
-say "All services on this server are managed in your Speedscore web dashboard."
+# The link key to type on speedscore.net: the service fetches it in its first seconds. `setup` shows it and waits
+# until the server is linked (Ctrl+C stops the waiting; `sudo speedscore-netview setup` shows the key again).
+for try in 1 2 3 4 5 6 7 8 9 10; do
+  if speedscore-netview setup 2>/dev/null; then exit 0; fi
+  sleep 3
+done
+speedscore-netview setup

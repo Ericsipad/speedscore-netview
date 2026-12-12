@@ -41,27 +41,24 @@ curl -fsSL https://raw.githubusercontent.com/Ericsipad/speedscore-netview/main/i
 ```
 
 It downloads the program for your machine from this repository's `bin` folder, checks it, installs the service and
-starts it. If the ufw firewall is on, it opens port 8443 for the setup page and UDP port 51820 for the Personal VPN;
-the program then keeps its own ports allowed in ufw by itself (see [IP addresses](#ip-addresses)). At the end it prints
-the page's address.
+starts it. If the ufw firewall is on, it opens UDP port 51820 for the Personal VPN; the program then keeps its own
+ports allowed in ufw by itself (see [IP addresses](#ip-addresses)). At the end it shows the server's public IP and its
+link key.
 
 ## Set up
 
-1. Open the setup page in your browser: `https://<your server's IP>:8443`. The browser warns about the certificate the
-   first time (it is the server's own); continue to the page.
-2. Sign in with user **admin** and password **speedscore**.
-3. Choose your own password (at least 10 characters). It stays on the server.
-4. The page shows the server's public IP and a link key. On speedscore.net, signed in, open
-   **My Account → Connected devices → Add a server** and type the key, a name for the server, its public IP and the
-   city it is in.
-5. The page then shows **Connected to Speedscore** and **Linked to an account**. That is all: everything else is set on
-   speedscore.net.
+1. The install command ends by showing the server's public IP and a link key (NV-XXXX-XXXX-XXXX) that works for 5
+   minutes. `sudo speedscore-netview setup` shows a new one at any time.
+2. On speedscore.net, signed in, open **My Account → Connected devices → Add a server** and type the key, a name for
+   the server, its public IP and the city it is in.
+3. The command says when the server is linked. That is all: everything else is set on speedscore.net.
 
-The page also shows the server's CPU, memory, disk and the ports it uses for speed tests.
+The server has no page of its own and nothing is set on it. Its address blocks and their VPNs, device logins, network
+scan, CPU, memory, disk and ports are all on its page on speedscore.net (**Linux server**).
 
 ## IP addresses
 
-How to set up the server's public IP addresses so that speed tests, the Personal VPN and the setup page work on them.
+How to set up the server's public IP addresses so that speed tests and the Personal VPN work on them.
 
 ### 1. One address (most servers)
 
@@ -116,15 +113,13 @@ Every address in the list has a drop-down. A new address is set to **All**.
 
 | Choice | The address is used for |
 |---|---|
-| **All** | Speed tests, connections to the Personal VPN and the setup page. |
+| **All** | Speed tests and connections to the Personal VPN. |
 | **Speed tests** | Speed tests only. Each test is spread over two addresses with 10 ports on each. |
 | **VPN use** | Only connections to the Personal VPN (UDP 51820). |
-| **Admin access** | Only the setup page (TCP 8443). |
 | **One VPN user (1:1)** | One Personal VPN user has the whole address for itself: everything that user sends leaves from it, and everything that arrives for it goes to that user. |
 | **Off** | Speedscore uses it for nothing. |
 
-On an address that is not for admin access the setup page gives no answer, and on an address that is not for VPN use
-the VPN port gives no answer. The address the server is linked with (the IP on your account) always stays **All**.
+On an address that is not for VPN use the VPN port gives no answer. The address the server is linked with (the IP on your account) always stays **All**.
 SSH and your other programs on the server are never touched.
 
 Each extra address gets its own name for browsers, `ip-203-0-113-33.<your server's name>`, and the server's
@@ -138,7 +133,7 @@ It changes no other firewall rule.
 
 - **ufw on the server.** If ufw is on, the server keeps its ports allowed in it by itself: your speed test ports (TCP
   and UDP) and the Personal VPN's port. The rules carry the comment `Speedscore Netview ports`, and only those are
-  ever changed. If your server was installed before version 0.1.16, run the install command once more to add this.
+  ever changed.
 - **Another firewall on the server** (your own iptables or nftables rules, firewalld): allow the ports below
   yourself.
 - **Your provider's firewall** (a cloud firewall or security group, for example a DigitalOcean Cloud Firewall, or the
@@ -149,7 +144,6 @@ It changes no other firewall rule.
   |---|---|
   | Your **public speed test ports**, TCP and UDP (the list on your account, 50 or more) | Speed tests |
   | UDP 51820 | The Personal VPN, when you use it |
-  | TCP 8443 | The setup page (you can close it again once the server is linked) |
 
   Port 80 is not needed: the server's certificate is proven over DNS.
 
@@ -168,36 +162,37 @@ the server's network port:
 - A server that has only a private address on its port (it sits behind a router) still works with its one public
   address: forward your speed test ports (TCP and UDP) and UDP 51820 on the router to the server.
 
-Only IPv4 addresses are used for the list. The server's own page and its link to Speedscore work over IPv4.
+Only IPv4 addresses are used for the list. The server's link to Speedscore works over IPv4.
 
-## Auto Map
+## Network scan (Auto Map)
 
-The **Auto Map** tab of the page (port 8443) maps your network: ping + ARP sweep → SNMP/LLDP/MAC tables → MikroTik +
-UNMS/UISP APIs → build tree. Enter the ranges to scan, the core router and the read-only logins of your devices, press
-**Link**, then **Scan now**. The map opens on speedscore.net.
+The **Network scan** tab of the server's page on speedscore.net maps your network: ping + ARP sweep → SNMP/LLDP/MAC
+tables → MikroTik + UNMS/UISP APIs → build tree. Enter the address blocks on the **Monitoring** tab, the core router
+and the read-only logins of your devices on **Network scan**, make the site, then press **Scan now**. The map opens
+on speedscore.net.
 
-- Only the ranges you enter are scanned, under the probe rate you set, and every call to a device is a read.
-- Your device logins (SNMP, MikroTik, UISP) never leave your Linux server. They're stored encrypted on that machine
-  only and are never uploaded to us.
-- The Auto Map opens no port. The server connects out to Speedscore over TLS 1.3.
+- Only the blocks you enter are scanned, under the probe rate you set, and every call to a device is a read.
+- Your device logins (SNMP, MikroTik, Ubiquiti, SSH) are typed on speedscore.net, sent to your Linux server once over
+  its encrypted link and stored encrypted on that machine only. Speedscore does not store them and they are never
+  shown again.
+- The scan opens no port. The server connects out to Speedscore over TLS 1.3.
 
-## VLANs and VPNs
+## Address blocks and their VPN
 
-On the Auto Map tab of the server's own page each IP range is **On net** or **Off net**.
+On the **Monitoring** tab of the server's page on speedscore.net each row is one block: an IP address or a range, the
+VPN type, and that VPN's connection settings.
 
-- On net: the range is on the server's own network. Give it a VLAN ID and an address and the server makes the VLAN
-  on its network connection; many VLANs can share one connection.
-- Off net: the range is somewhere else. Add a VPN (WireGuard, L2TP/IPsec, IKEv2, OpenVPN, SSTP or PPTP, as on
-  MikroTik and other commercial routers), type its login and choose it on the range. The server connects, keeps the
-  connection up and connects again when it drops. A range can also use a VLAN inside the VPN: over a VXLAN link to
-  the router, or on an OpenVPN TAP tunnel.
-- Only your ranges are routed into a VPN; the server's own internet connection and DNS stay as they are.
-- VPN logins are stored encrypted on your server and are never sent to Speedscore.
-- A server installed before version 0.1.5 needs the install command run once more to add the VPN programs.
+- No VPN: the server reaches the block on its own network connection. Under "VLAN and scan options" you can give it a
+  VLAN ID and an address and the server makes the VLAN on its network connection; many VLANs can share one connection.
+- With a VPN (WireGuard, L2TP/IPsec, IKEv2, OpenVPN, SSTP or PPTP, as on MikroTik and other commercial routers): type
+  its connection settings on the same row. Each block can have its own, different VPN. The server connects, keeps the
+  connection up and connects again when it drops. A block can also use a VLAN inside the VPN: over a VXLAN link to the
+  router, or on an OpenVPN TAP tunnel.
+- Only your blocks are routed into a VPN; the server's own internet connection and DNS stay as they are.
+- VPN logins are sent to your server once and stored encrypted there. Speedscore does not store them.
 
 ## Ports
 
-- 8443 (TCP): the setup page. You can close it again in your firewall once the server is linked.
 - 51820 (UDP): the Personal VPN, when you switch it on for this server on speedscore.net (Connection stats, Personal
   VPN). Your phones and laptops connect to it with the official WireGuard app: create a VPN user on that page and
   scan its QR code. The WireGuard server runs inside the program as the service user; it adds no network adapter and
