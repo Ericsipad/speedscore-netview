@@ -10,9 +10,8 @@
 # installer. That installer writes every system part, starts the service, checks that it runs, and puts the server
 # back as it was if it does not.
 #
-# It ends by showing the address of the server's setup and recovery page, the page's certificate fingerprint, a
-# one-time code to set the page's password, the server's public IP and the link key to type on speedscore.net
-# (My Account -> Connected devices -> Add a server).
+# It ends by showing the server's public IP and the link key to type on speedscore.net (My Account -> Connected
+# devices -> Add a server). Everything after that, recovery included, is done on speedscore.net.
 set -euo pipefail
 
 # The public GitHub repository the program is downloaded from (its bin/ folder).

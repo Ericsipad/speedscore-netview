@@ -5,8 +5,8 @@ the addresses you monitor (also the ones inside your own network), keeps the res
 manages your TR-069 routers, reaches your networks through the VLANs and VPNs you set, can be a speed test point for your own tests and, if you choose, for visitors, and
 keeps itself up to date.
 
-**All services on this server are managed in your Speedscore web dashboard.** The server has only a small page for
-setup and status.
+**All services on this server are managed in your Speedscore web dashboard.** Nothing is set on the server
+itself.
 
 ## For ISPs and network managers
 
@@ -42,9 +42,8 @@ curl -fsSL https://raw.githubusercontent.com/Ericsipad/speedscore-netview/main/i
 
 It downloads the programs for your machine from this repository's `bin` folder, checks that the release carries
 Speedscore's signature, installs the services and starts them. If the ufw firewall is on, it opens UDP port 51820 for
-the Personal VPN and TCP port 8443 for the server's own page; the program then keeps its own ports allowed in ufw by
-itself (see [IP addresses](#ip-addresses)). At the end it shows the server's public IP, its link key, and the address
-of the server's own page with a one-time setup code.
+the Personal VPN and TCP port 8443 for the recovery service; the program then keeps its own ports allowed in ufw by
+itself (see [IP addresses](#ip-addresses)). At the end it shows the server's public IP and its link key.
 
 ## Set up
 
@@ -57,29 +56,29 @@ of the server's own page with a one-time setup code.
 Nothing is set on the server itself. Its address blocks and their VPNs, device logins, network scan, CPU, memory,
 disk and ports are all on its page on speedscore.net (**Linux server**).
 
-## The server's own page: setup and recovery
+## Recovery
 
-The server has one small page of its own, at `https://<the server's IP>:8443`. It is there for two things: linking
-the server, and looking after it when something is wrong, also when the server cannot reach Speedscore.
+Looking after the server when something is wrong is done on speedscore.net too: open the server's page there,
+**Backup**, **Recovery**. It works also while the server's monitoring service is down, because the server runs a
+second small service for it (`speedscore-netview-recovery`, TCP port 8443).
 
-- **Password first.** Nothing is shown before you sign in. There is no default password. The install command prints
-  a one-time setup code (valid 24 hours); with it you choose the page's password (12 characters or more).
-  `sudo speedscore-netview-recovery setup-code` prints a new code, and `sudo speedscore-netview-recovery
-  password-reset` clears a forgotten password and prints a code for a new one. A code can only be read on the
-  server's console.
-- **HTTPS only.** The page's certificate is the server's own, so your browser asks about it once. The install command
-  and `sudo speedscore-netview-recovery fingerprint` show its SHA-256 fingerprint: compare it with what the browser
-  shows before you continue.
-- **Who can open it.** On the page, under **Access**, you can name the networks the page may be opened from. Keep
-  the port closed in your provider's firewall if you only use it from inside your network.
-- **What it shows.** The server's public IP, its link key and whether it is linked; the versions of its parts; and a
-  list of checks, each one passed, a warning or failed, with what to do about it.
+- **What it shows.** Whether the server can be reached, the versions of its parts, and a list of checks, each one
+  passed, a warning or failed, with what to do about it.
 - **What it can do** (each asks you to confirm): restart the monitoring service, check for updates, repair the
   install, go back to the version before, save an encrypted backup, restore one, and download a report for support
   with passwords and keys left out.
-
-The page is a service of its own (`speedscore-netview-recovery`), so it still opens when the monitoring service does
-not start. `sudo speedscore-netview-recovery status` shows the same state in the terminal.
+- **Who can use it.** Only the owner of the server, signed in on speedscore.net. The recovery service has no page, no
+  password and no login of its own. It answers one thing: a request that Speedscore signed for this one server, good
+  for 30 seconds and usable once. The server holds only Speedscore's public key, so nobody else can make such a
+  request, and anything else that knocks on the port gets no information about the server. A server that is not
+  linked to an account answers nobody.
+- **HTTPS only.** Speedscore accepts exactly the certificate your server reported over its own link, and no other.
+  `sudo speedscore-netview-recovery fingerprint` shows its SHA-256 fingerprint; the Recovery section on speedscore.net
+  shows the same one.
+- **What it needs.** TCP port 8443 of the server's public IP open from the internet (see
+  [IP addresses](#ip-addresses)), and speedscore.net. With either of them away, the same actions are on the server's
+  console: `sudo speedscore-netview-recovery status`, and `sudo speedscore-netview-recovery system diagnose`,
+  `repair`, `update` or `rollback`.
 
 ## Updates
 
@@ -90,13 +89,18 @@ tells you so on speedscore.net. A version that failed twice is not tried again u
 
 ## Backups
 
-On the server's own page, **Save backup** makes one file with everything the server needs to be itself again: its
+Under **Recovery** on speedscore.net, **Save backup** makes one file with everything the server needs to be itself again: its
 link to your account, settings, saved logins, VPN users and keys, routers' data and the results history. The file is
-encrypted with a passphrase you choose; without the passphrase nobody can open it, so keep both safe.
+encrypted on the server with a passphrase you choose and downloads to your computer; no copy stays on the server or
+at Speedscore. Without the passphrase nobody can open it, so keep both safe.
 
 **Restore** shows what is in a backup file before anything is changed, saves the server's present state first, and
 puts that back by itself if the restored server does not come up. A backup can be restored on the same server or on
 a new one that replaces it.
+
+With Premium, the server also backs itself up to Speedscore once a day, and the backups of the last 14 days are kept:
+**Backup** on speedscore.net lists them, each with **Restore**. If the machine is lost, install on a new one and pick
+the lost server under **Replace a lost server** when you link it; its latest backup is restored by itself.
 
 ## IP addresses
 
@@ -174,7 +178,7 @@ the one visitor whose test is running, only for that test (60 seconds at most), 
 It changes no other firewall rule.
 
 - **ufw on the server.** If ufw is on, the server keeps its ports allowed in it by itself: your speed test ports (TCP
-  and UDP), the Personal VPN's port and the port of its own page. The rules carry a comment that starts with
+  and UDP), the Personal VPN's port and the port of its recovery service. The rules carry a comment that starts with
   `Speedscore Netview`, and only those are ever changed or removed; a rule of your own stays yours.
 - **Another firewall on the server** (your own iptables or nftables rules, firewalld): allow the ports below
   yourself.
@@ -186,7 +190,7 @@ It changes no other firewall rule.
   |---|---|
   | Your **public speed test ports**, TCP and UDP (the list on your account, 50 or more) | Speed tests |
   | UDP 51820 | The Personal VPN, when you use it |
-  | TCP 8443 | The server's own setup and recovery page, only from the networks you open it from |
+  | TCP 8443 | Recovery from speedscore.net (it answers only requests signed by Speedscore for this server) |
 
   Port 80 is not needed: the server's certificate is proven over DNS.
 
@@ -241,8 +245,8 @@ VPN type, and that VPN's connection settings.
   scan its QR code. The WireGuard server runs inside the program as the service user; it adds no network adapter and
   changes no routing or firewall rule. Open the port in your provider's firewall (cloud "security group") too. If
   another program already uses 51820 the next free port is used; the page shows which.
-- 8443 (TCP): the server's own setup and recovery page (HTTPS, behind its password). It cannot be one of your speed
-  test ports.
+- 8443 (TCP): the recovery service that speedscore.net talks to (HTTPS, signed requests only). It cannot be one of
+  your speed test ports.
 - Speed test ports: the ones you choose on your account. The server only listens on them while a test runs, only for
   the visitor who started it. With ufw on the server they are allowed by the program itself; in your provider's
   firewall or your router you open them (TCP and UDP). See [IP addresses](#ip-addresses), part 4.
@@ -277,8 +281,8 @@ of this.
 ## What this repository holds
 
 Only the install and uninstall scripts, these instructions, the license and, in `bin`, the ready-built programs for
-x86_64 and arm64 (`speedscore-netview-*`, the monitoring service, and `speedscore-netview-recovery-*`, the page and
-the installer), `release.json`, which names the current version and each program's checksum so linked servers update
+x86_64 and arm64 (`speedscore-netview-*`, the monitoring service, and `speedscore-netview-recovery-*`, the recovery
+service and the installer), `release.json`, which names the current version and each program's checksum so linked servers update
 themselves, and `release.json.sig`, Speedscore's signature over that list. There is no source code here.
 
 ## License

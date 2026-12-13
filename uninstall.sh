@@ -42,7 +42,7 @@ if [ -f /var/lib/speedscore-netview/added-addresses.json ]; then
   rm -f /var/lib/speedscore-netview/added-addresses.json
 fi
 rm -f /etc/sudoers.d/speedscore-netview /usr/local/bin/speedscore-netview /usr/local/bin/speedscore-netview-recovery /etc/sysctl.d/60-speedscore-netview.conf
-# The recovery page's own folder (its certificate and password) is always removed; a new install makes new ones.
+# The recovery service's own folder (its certificate) is always removed; a new install makes a new one.
 rm -rf /usr/local/lib/speedscore-netview /opt/speedscore-netview /var/lib/speedscore-netview-recovery
 userdel speedscore-netview >/dev/null 2>&1 || true
 userdel speedscore-netview-recovery >/dev/null 2>&1 || true
