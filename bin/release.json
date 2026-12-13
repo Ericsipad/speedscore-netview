@@ -1,1 +1,24 @@
-{ "version": "0.1.19-edge", "assets": { "x86_64": { "sha256": "9ac3b8d2fbd5be6627a37545050cf56b5c89a9677effe9eba02d2a63523dbc11" }, "aarch64": { "sha256": "f7bdd436cd39928d46154effb0c3e41b8d6ff9bcaa1a80a08d2e567cc313da0c" } } }
+{
+  "version": "0.1.19",
+  "system": 4,
+  "createdAt": "2026-12-13T10:42:31.000Z",
+  "assets": {
+    "x86_64": {
+      "sha256": "b60d0ba8b511871ebddd292200cddc15fc2b37a50bc809e21ca8e002ed0b941b",
+      "bytes": 16280760,
+      "recovery": {
+        "sha256": "88025f6c3f6c90af77646d84e8b946978caf36b5d41a96cf5f3bf77b5ac16842",
+        "bytes": 7621720
+      }
+    },
+    "aarch64": {
+      "sha256": "b9e0729e1f29afb5fb23bb14534acfdd097e28735fcf1ed4dc234216fb020061",
+      "bytes": 13782224,
+      "recovery": {
+        "sha256": "e071487f26d07312f1bede8fdce4afb0b402cb8bb4e711917a1b1df8fea8c21b",
+        "bytes": 6573152
+      }
+    }
+  },
+  "installSha256": "4105843ec48f26b084a19ef69570a58a9ec4599b58921ba5a206701e1d9f2ba1"
+}
