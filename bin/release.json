@@ -1,21 +1,21 @@
 {
-  "version": "0.1.24",
+  "version": "0.1.25",
   "system": 4,
-  "createdAt": "2026-12-13T16:04:45.000Z",
+  "createdAt": "2026-12-13T18:04:43.000Z",
   "assets": {
     "x86_64": {
-      "sha256": "cc6f4e9fedd856e6cec2582dcf75daa92f4d4c7b76d0038a96a2dcb10563bd43",
+      "sha256": "6e3314c04304c28db209eb86981965bf8f9d56fdf956e1e260352a697537eccf",
       "bytes": 16813240,
       "recovery": {
-        "sha256": "3a90d8ff58b5f84cc993bf307ba2e67932310ab59a7ec2fb4a42f9a782fa1389",
+        "sha256": "75b55975add026a952a8d3724b01f6e694eeadce35466dbdedd6e2b2ca53b32f",
         "bytes": 7449688
       }
     },
     "aarch64": {
-      "sha256": "aef3241a4769399f5ac96d8fa4eda9f5e07a53540a11bf5bb35913f002b12648",
+      "sha256": "a7d948a559dee00da5b65d19de766ae2209c1b0f0498609ab495da7efec4d2ab",
       "bytes": 14240976,
       "recovery": {
-        "sha256": "b180d854c54a7e33aad8fbbf0670ef019e36aa301fa61633321470df62367866",
+        "sha256": "0444fa25499eddbf2d684e7d80b55166a9d3fff0c42fe7c5f056749d9c183788",
         "bytes": 6376544
       }
     }
